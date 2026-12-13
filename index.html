@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>向量繪圖板 Vector Draw</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:#101820;color:#eef4fb}
+header{padding:14px 16px 6px}h1{margin:0;font-size:24px}header p{margin:4px 0;color:#9fb4c8;font-size:13px}
+main{display:flex;flex-wrap:wrap;gap:12px;padding:10px 14px;max-width:1200px;margin:auto}
+.panel{background:#182635;border:1px solid #2b4258;border-radius:14px;padding:12px}
+#stage{flex:2 1 380px}.side{flex:1 1 260px;display:flex;flex-direction:column;gap:12px}
+#wrap{overflow:auto;border-radius:10px;background:#0b1118;padding:8px;text-align:center}
+svg#cv{background:#fff;touch-action:none;max-width:none;cursor:crosshair;box-shadow:0 4px 18px #0008}
+button,select,input[type=color],input[type=number],input[type=text]{background:#22384e;color:#fff;border:1px solid #3a5a78;border-radius:9px;padding:7px 10px;font-size:14px}
+button{cursor:pointer}button.on{background:#38bdf8;color:#04222f;border-color:#38bdf8;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+h2{font-size:15px;margin:0 0 8px;color:#7dd3fc}label{font-size:13px;color:#bcd2e6}
+input[type=range]{accent-color:#38bdf8}input[type=number]{width:72px}
+.sw{width:28px;height:28px;border-radius:7px;border:2px solid #0006;cursor:pointer;padding:0}
+footer{padding:16px;font-size:12px;color:#8299ae;max-width:1200px;margin:auto;line-height:1.7}
+#shapeList div{padding:5px 8px;border-radius:8px;background:#1f3347;margin:3px 0;font-size:13px;cursor:pointer}
+#shapeList div.on{background:#155e7a;outline:1px solid #38bdf8}
+</style></head><body>
+<header><h1>✒️ 向量繪圖板</h1><p>SVG 向量編輯：矩形、橢圓、直線、鋼筆、文字與自由曲線，匯出不失真。</p></header>
+<main>
+<section class="panel" id="stage">
+<div class="row" id="tools"></div>
+<div class="row">
+<label>畫布 <select id="preset"></select></label>
+<label>背景 <input type="color" id="bgPick" value="#ffffff"></label>
+<label>縮放 <input type="range" id="zoom" min="30" max="200" value="100"><span id="zoomV">100%</span></label>
+<label><input type="checkbox" id="gridChk"> 格線</label>
+<label><input type="checkbox" id="snapChk"> 磁吸 10px</label>
+<button id="undoBtn">↩ 復原</button><button id="redoBtn">↪ 重做</button>
+</div>
+<div id="wrap"><svg id="cv" xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600"></svg></div>
+<p style="font-size:12px;color:#9fb4c8">鋼筆：逐點點擊建立路徑，雙擊完成。選取工具可拖曳移動、拖右下角把手縮放。</p>
+</section>
+<div class="side">
+<section class="panel"><h2>🎨 樣式</h2>
+<div class="row"><label>填色 <input type="color" id="fillPick" value="#38bdf8"></label>
+<label><input type="checkbox" id="fillNone"> 無填色</label></div>
+<div class="row" id="swatches"></div>
+<div class="row"><label>描邊 <input type="color" id="strokePick" value="#0f2a3d"></label>
+<label>線寬 <input type="range" id="swRange" min="0" max="24" value="3"><span id="swV">3</span></label></div>
+<div class="row"><label>不透明度 <input type="range" id="opRange" min="5" max="100" value="100"><span id="opV">100%</span></label></div>
+<div class="row"><label>文字內容 <input type="text" id="textInput" value="你好，向量！" size="14"></label>
+<label>字級 <input type="number" id="fontSize" value="36" min="8" max="200"></label></div>
+</section>
+<section class="panel"><h2>🔷 選取的圖形</h2>
+<div class="row"><label>X <input type="number" id="numX"></label><label>Y <input type="number" id="numY"></label></div>
+<div class="row"><label>寬 <input type="number" id="numW"></label><label>高 <input type="number" id="numH"></label></div>
+<div class="row"><button id="applyNum">套用位置/大小</button></div>
+<div class="row"><button id="dupBtn">複製</button><button id="delBtn">刪除</button>
+<button id="upBtn">⬆ 上移一層</button><button id="downBtn">⬇ 下移一層</button></div>
+<div id="shapeList"></div>
+</section>
+<section class="panel"><h2>💾 匯出與存檔</h2>
+<div class="row"><button id="expSvg">⬇ 匯出 SVG</button><button id="expPng">⬇ 匯出 PNG</button></div>
+<div class="row"><label>匯入 SVG <input type="file" id="impSvg" accept=".svg,image/svg+xml"></label></div>
+<div class="row"><button id="clearBtn">🗑 清除全部</button></div>
+<div id="msg" role="status" style="font-size:13px;color:#8be9a8"></div>
+<p style="font-size:12px;color:#9fb4c8">作品會自動存到本機 localStorage，下次開啟自動還原。</p>
+</section>
+</div>
+</main>
+<footer>免責聲明與隱私：本工具僅供創作與教育用途。所有繪圖皆在本機處理、<b>不上傳</b>任何作品至伺服器；自動存檔僅保存在你瀏覽器的 localStorage，清除瀏覽器資料即會刪除。匯入的 SVG 只在本機解析（僅支援基本圖形），請勿開啟來路不明的檔案內容以外的連結。</footer>
+<script>
+"use strict";
+const PRESETS=[{name:"800×600（4:3）",w:800,h:600},{name:"1024×768",w:1024,h:768},
+{name:"1280×720（16:9）",w:1280,h:720},{name:"600×600（方形）",w:600,h:600},
+{name:"600×900（直式海報）",w:600,h:900},{name:"1080×1080（社群方形）",w:1080,h:1080}];
+const TOOLS=[["select","🖱 選取"],["rect","⬜ 矩形"],["ellipse","⭕ 橢圓"],["line","📏 直線"],
+["pen","✒️ 鋼筆"],["text","🔤 文字"],["free","〰️ 自由曲線"]];
+const SWATCHES=["#000000","#ffffff","#e63946","#f77f00","#fcbf49","#2a9d8f","#38bdf8","#4361ee","#7209b7","#ff70a6"];
+let seq=1;
+const S={width:800,height:600,bg:"#ffffff",shapes:[],selectedId:null,tool:"rect",
+fill:"#38bdf8",fillNone:false,stroke:"#0f2a3d",strokeWidth:3,opacity:1,zoom:1,grid:false,snap:false};
+let undoStack=[],redoStack=[];
+function snapshot(){return JSON.stringify({width:S.width,height:S.height,bg:S.bg,shapes:S.shapes})}
+function restore(j){const o=JSON.parse(j);S.width=o.width;S.height=o.height;S.bg=o.bg;S.shapes=o.shapes;S.selectedId=null}
+function pushHistory(){undoStack.push(snapshot());if(undoStack.length>80)undoStack.shift();redoStack=[]}
+function undo(){if(!undoStack.length)return false;redoStack.push(snapshot());restore(undoStack.pop());renderAll();autosave();return true}
+function redo(){if(!redoStack.length)return false;undoStack.push(snapshot());restore(redoStack.pop());renderAll();autosave();return true}
+function defaults(){return{fill:S.fillNone?"none":S.fill,stroke:S.stroke,strokeWidth:S.strokeWidth,opacity:S.opacity}}
+function addShape(shape,opts){opts=opts||{};if(!opts.noHistory)pushHistory();
+ const sh=Object.assign({id:seq++},defaults(),shape);S.shapes.push(sh);S.selectedId=sh.id;
+ renderAll();autosave();return sh}
+function findShape(id){return S.shapes.find(s=>s.id===id)||null}
+function bbox(sh){if(sh.type==="line")return{x:Math.min(sh.x1,sh.x2),y:Math.min(sh.y1,sh.y2),
+  w:Math.abs(sh.x2-sh.x1),h:Math.abs(sh.y2-sh.y1)};
+ if(sh.points&&sh.points.length){const xs=sh.points.map(p=>p[0]),ys=sh.points.map(p=>p[1]);
+  return{x:Math.min(...xs),y:Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys)}}
+ return{x:sh.x,y:sh.y,w:sh.w||0,h:sh.h||(sh.fontSize||0)}}
+function moveShape(id,dx,dy,opts){opts=opts||{};const sh=findShape(id);if(!sh)return false;
+ if(!opts.noHistory)pushHistory();
+ if(sh.type==="line"){sh.x1+=dx;sh.x2+=dx;sh.y1+=dy;sh.y2+=dy}
+ else if(sh.points)sh.points=sh.points.map(p=>[p[0]+dx,p[1]+dy]);
+ else{sh.x+=dx;sh.y+=dy}
+ renderAll();autosave();return true}
+function resizeShape(id,w,h,opts){opts=opts||{};const sh=findShape(id);if(!sh)return false;
+ if(!opts.noHistory)pushHistory();const b=bbox(sh);
+ if(sh.type==="line"){sh.x2=sh.x1+(sh.x2>=sh.x1?w:-w);sh.y2=sh.y1+(sh.y2>=sh.y1?h:-h)}
+ else if(sh.points&&b.w>0&&b.h>0){sh.points=sh.points.map(p=>[b.x+(p[0]-b.x)*w/b.w,b.y+(p[1]-b.y)*h/b.h])}
+ else if(sh.type==="text"){sh.fontSize=Math.max(8,h);sh.w=w;sh.h=h}
+ else{sh.w=Math.max(1,w);sh.h=Math.max(1,h)}
+ renderAll();autosave();return true}
+function deleteShape(id){const i=S.shapes.findIndex(s=>s.id===id);if(i<0)return false;
+ pushHistory();S.shapes.splice(i,1);if(S.selectedId===id)S.selectedId=null;renderAll();autosave();return true}
+function duplicateShape(id){const sh=findShape(id);if(!sh)return null;pushHistory();
+ const copy=JSON.parse(JSON.stringify(sh));copy.id=seq++;
+ if(copy.type==="line"){copy.x1+=20;copy.x2+=20;copy.y1+=20;copy.y2+=20}
+ else if(copy.points)copy.points=copy.points.map(p=>[p[0]+20,p[1]+20]);
+ else{copy.x+=20;copy.y+=20}
+ S.shapes.push(copy);S.selectedId=copy.id;renderAll();autosave();return copy}
+function reorderShape(id,dir){const i=S.shapes.findIndex(s=>s.id===id),j=i+dir;
+ if(i<0||j<0||j>=S.shapes.length)return false;pushHistory();
+ const t=S.shapes[i];S.shapes[i]=S.shapes[j];S.shapes[j]=t;renderAll();autosave();return true}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function shapeSVG(sh){const st=`fill="${esc(sh.fill)}" stroke="${esc(sh.stroke)}" stroke-width="${sh.strokeWidth}" opacity="${sh.opacity}"`;
+ if(sh.type==="rect")return `<rect x="${sh.x}" y="${sh.y}" width="${sh.w}" height="${sh.h}" ${st}/>`;
+ if(sh.type==="ellipse")return `<ellipse cx="${sh.x+sh.w/2}" cy="${sh.y+sh.h/2}" rx="${Math.abs(sh.w/2)}" ry="${Math.abs(sh.h/2)}" ${st}/>`;
+ if(sh.type==="line")return `<line x1="${sh.x1}" y1="${sh.y1}" x2="${sh.x2}" y2="${sh.y2}" stroke="${esc(sh.stroke)}" stroke-width="${sh.strokeWidth}" opacity="${sh.opacity}"/>`;
+ if(sh.type==="text")return `<text x="${sh.x}" y="${sh.y}" font-size="${sh.fontSize||36}" fill="${esc(sh.fill==="none"?sh.stroke:sh.fill)}" opacity="${sh.opacity}" font-family="sans-serif">${esc(sh.text||"")}</text>`;
+ if(sh.type==="path"||sh.type==="free"){const d=sh.points.map((p,i)=>(i?"L":"M")+p[0]+" "+p[1]).join(" ");
+  return `<path d="${d}${sh.closed?" Z":""}" ${st} stroke-linejoin="round" stroke-linecap="round"/>`}
+ return ""}
+function serializeSVG(){return `<svg xmlns="http://www.w3.org/2000/svg" width="${S.width}" height="${S.height}" viewBox="0 0 ${S.width} ${S.height}">`+
+ `<rect width="${S.width}" height="${S.height}" fill="${esc(S.bg)}"/>`+S.shapes.map(shapeSVG).join("")+"</svg>"}
+function importSVG(text){pushHistory();let n=0;const num=(m,k,d)=>{const r=new RegExp(k+'="([\\-0-9.]+)"').exec(m);return r?parseFloat(r[1]):d};
+ const str=(m,k,d)=>{const r=new RegExp(k+'="([^"]*)"').exec(m);return r?r[1]:d};
+ const base=m=>({fill:str(m,"fill","#38bdf8"),stroke:str(m,"stroke","#000000"),
+  strokeWidth:num(m,"stroke-width",2),opacity:num(m,"opacity",1)});
+ let m;const reRect=/<rect[^>]*>/g;let first=true;
+ while((m=reRect.exec(text))){const t=m[0];
+  if(first&&num(t,"x",0)===0&&num(t,"width",0)>=S.width){first=false;continue}first=false;
+  S.shapes.push(Object.assign({id:seq++,type:"rect",x:num(t,"x",0),y:num(t,"y",0),w:num(t,"width",10),h:num(t,"height",10)},base(t)));n++}
+ const reEll=/<(?:ellipse|circle)[^>]*>/g;
+ while((m=reEll.exec(text))){const t=m[0],rx=num(t,"rx",num(t,"r",20)),ry=num(t,"ry",num(t,"r",20));
+  S.shapes.push(Object.assign({id:seq++,type:"ellipse",x:num(t,"cx",0)-rx,y:num(t,"cy",0)-ry,w:rx*2,h:ry*2},base(t)));n++}
+ const reLine=/<line[^>]*>/g;
+ while((m=reLine.exec(text))){const t=m[0];
+  S.shapes.push(Object.assign({id:seq++,type:"line",x1:num(t,"x1",0),y1:num(t,"y1",0),x2:num(t,"x2",0),y2:num(t,"y2",0)},base(t)));n++}
+ const reText=/<text[^>]*>([^<]*)<\/text>/g;
+ while((m=reText.exec(text))){const t=m[0];
+  S.shapes.push(Object.assign({id:seq++,type:"text",x:num(t,"x",0),y:num(t,"y",0),
+   fontSize:num(t,"font-size",36),text:m[1]},base(t)));n++}
+ const rePath=/<path[^>]*>/g;
+ while((m=rePath.exec(text))){const t=m[0],d=str(t,"d","");
+  const pts=[];const reP=/[ML]\s*([\-0-9.]+)[ ,]+([\-0-9.]+)/g;let pm;
+  while((pm=reP.exec(d)))pts.push([parseFloat(pm[1]),parseFloat(pm[2])]);
+  if(pts.length>1){S.shapes.push(Object.assign({id:seq++,type:"path",points:pts,closed:/Z/i.test(d)},base(t)));n++}}
+ renderAll();autosave();return n}
+function autosave(){try{localStorage.setItem("vector-draw-autosave",snapshot())}catch(e){}}
+function loadAutosave(){try{const j=localStorage.getItem("vector-draw-autosave");
+ if(j){restore(j);seq=S.shapes.reduce((a,s)=>Math.max(a,s.id),0)+1;return true}}catch(e){}return false}
+function clearAll(){pushHistory();S.shapes=[];S.selectedId=null;renderAll();autosave()}
+/* ---- render ---- */
+const $=id=>document.getElementById(id);
+function render(){const svg=$("cv");if(!svg)return;
+ svg.setAttribute("viewBox",`0 0 ${S.width} ${S.height}`);
+ svg.setAttribute("width",S.width*S.zoom);svg.setAttribute("height",S.height*S.zoom);
+ let g="";
+ if(S.grid){g+='<g stroke="#00000018">';
+  for(let x=0;x<=S.width;x+=20)g+=`<line x1="${x}" y1="0" x2="${x}" y2="${S.height}"/>`;
+  for(let y=0;y<=S.height;y+=20)g+=`<line x1="0" y1="${y}" x2="${S.width}" y2="${y}"/>`;g+="</g>"}
+ let sel="";
+ const sh=findShape(S.selectedId);
+ if(sh){const b=bbox(sh);
+  sel=`<rect x="${b.x-4}" y="${b.y-4}" width="${b.w+8}" height="${b.h+8}" fill="none" stroke="#38bdf8" stroke-dasharray="6 4" pointer-events="none"/>`+
+  `<rect id="handle" x="${b.x+b.w-2}" y="${b.y+b.h-2}" width="14" height="14" fill="#38bdf8" stroke="#fff" style="cursor:nwse-resize"/>`}
+ svg.innerHTML=`<rect width="${S.width}" height="${S.height}" fill="${esc(S.bg)}"/>`+g+
+  S.shapes.map(s=>`<g data-id="${s.id}">${shapeSVG(s)}</g>`).join("")+sel+
+  (penPoints.length?`<polyline points="${penPoints.map(p=>p.join(",")).join(" ")}" fill="none" stroke="#e63946" stroke-width="2"/>`:"");
+ const list=$("shapeList");
+ if(list)list.innerHTML=S.shapes.map((s,i)=>`<div data-sid="${s.id}" class="${s.id===S.selectedId?"on":""}">${i+1}. ${{rect:"矩形",ellipse:"橢圓",line:"直線",path:"鋼筆路徑",free:"自由曲線",text:"文字「"+esc(s.text||"")+"」"}[s.type]||s.type}</div>`).join("")||"<div>（尚無圖形）</div>";
+ document.querySelectorAll("[data-sid]").forEach(e=>e.onclick=()=>{S.selectedId=+e.dataset.sid;renderAll()});
+ if(sh){const b=bbox(sh);$("numX").value=Math.round(b.x);$("numY").value=Math.round(b.y);
+  $("numW").value=Math.round(b.w);$("numH").value=Math.round(b.h)}}
+function renderTools(){$("tools").innerHTML=TOOLS.map(t=>
+ `<button data-tool="${t[0]}" class="${S.tool===t[0]?"on":""}">${t[1]}</button>`).join("");
+ document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{S.tool=b.dataset.tool;renderTools()})}
+function renderAll(){render();renderTools()}
+function msg(t){$("msg").textContent=t}
+function download(name,href){const a=document.createElement("a");a.href=href;a.download=name;a.click()}
+/* ---- pointer ---- */
+let drag=null,penPoints=[];
+function posOf(e){const r=$("cv").getBoundingClientRect();
+ let x=(e.clientX-r.left)/r.width*S.width,y=(e.clientY-r.top)/r.height*S.height;
+ if(S.snap){x=Math.round(x/10)*10;y=Math.round(y/10)*10}return[x,y]}
+function hitTest(x,y){for(let i=S.shapes.length-1;i>=0;i--){const b=bbox(S.shapes[i]);
+ if(x>=b.x-6&&x<=b.x+b.w+6&&y>=b.y-6&&y<=b.y+b.h+6)return S.shapes[i]}return null}
+function init(){
+ const pr=$("preset");pr.innerHTML=PRESETS.map((p,i)=>`<option value="${i}">${p.name}</option>`).join("");
+ pr.onchange=()=>{pushHistory();S.width=PRESETS[+pr.value].w;S.height=PRESETS[+pr.value].h;renderAll();autosave()};
+ $("bgPick").oninput=e=>{S.bg=e.target.value;render();autosave()};
+ $("zoom").oninput=e=>{S.zoom=e.target.value/100;$("zoomV").textContent=e.target.value+"%";render()};
+ $("gridChk").onchange=e=>{S.grid=e.target.checked;render()};
+ $("snapChk").onchange=e=>{S.snap=e.target.checked};
+ $("fillPick").oninput=e=>{S.fill=e.target.value;applyStyle()};
+ $("fillNone").onchange=e=>{S.fillNone=e.target.checked;applyStyle()};
+ $("strokePick").oninput=e=>{S.stroke=e.target.value;applyStyle()};
+ $("swRange").oninput=e=>{S.strokeWidth=+e.target.value;$("swV").textContent=e.target.value;applyStyle()};
+ $("opRange").oninput=e=>{S.opacity=e.target.value/100;$("opV").textContent=e.target.value+"%";applyStyle()};
+ $("swatches").innerHTML=SWATCHES.map(c=>`<button class="sw" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join("");
+ document.querySelectorAll("#swatches .sw").forEach(b=>b.onclick=()=>{S.fill=b.dataset.c;$("fillPick").value=b.dataset.c;applyStyle()});
+ function applyStyle(){const sh=findShape(S.selectedId);
+  if(sh&&S.tool==="select"){Object.assign(sh,defaults());render();autosave()}}
+ $("undoBtn").onclick=undo;$("redoBtn").onclick=redo;
+ $("delBtn").onclick=()=>{if(S.selectedId)deleteShape(S.selectedId)};
+ $("dupBtn").onclick=()=>{if(S.selectedId)duplicateShape(S.selectedId)};
+ $("upBtn").onclick=()=>{if(S.selectedId)reorderShape(S.selectedId,1)};
+ $("downBtn").onclick=()=>{if(S.selectedId)reorderShape(S.selectedId,-1)};
+ $("applyNum").onclick=()=>{const sh=findShape(S.selectedId);if(!sh)return;pushHistory();
+  const b=bbox(sh);moveShape(sh.id,+$("numX").value-b.x,+$("numY").value-b.y,{noHistory:true});
+  resizeShape(sh.id,+$("numW").value,+$("numH").value,{noHistory:true})};
+ $("clearBtn").onclick=()=>{if(confirm("確定清除全部圖形？"))clearAll()};
+ $("expSvg").onclick=()=>download("drawing.svg","data:image/svg+xml;charset=utf-8,"+encodeURIComponent(serializeSVG()));
+ $("expPng").onclick=()=>{const img=new Image();
+  img.onload=()=>{const c=document.createElement("canvas");c.width=S.width;c.height=S.height;
+   const ctx=c.getContext("2d");if(!ctx)return;ctx.drawImage(img,0,0);
+   download("drawing.png",c.toDataURL("image/png"))};
+  img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(serializeSVG())};
+ $("impSvg").onchange=e=>{const f=e.target.files[0];if(!f)return;
+  f.text().then(t=>msg("✅ 已匯入 "+importSVG(t)+" 個圖形"))};
+ const svg=$("cv");
+ svg.addEventListener("pointerdown",e=>{e.preventDefault();
+  svg.setPointerCapture&&svg.setPointerCapture(e.pointerId);
+  const[x,y]=posOf(e);
+  if(S.tool==="select"){
+   const sh=findShape(S.selectedId);
+   if(sh){const b=bbox(sh);
+    if(Math.abs(x-(b.x+b.w))<16&&Math.abs(y-(b.y+b.h))<16){
+     pushHistory();drag={mode:"resize",id:sh.id};return}}
+   const hit=hitTest(x,y);S.selectedId=hit?hit.id:null;
+   if(hit){pushHistory();drag={mode:"move",id:hit.id,lx:x,ly:y}}renderAll();return}
+  if(S.tool==="pen"){penPoints.push([x,y]);render();return}
+  if(S.tool==="text"){addShape({type:"text",x,y,text:$("textInput").value||"文字",
+   fontSize:+$("fontSize").value||36,w:200,h:+$("fontSize").value||36});return}
+  pushHistory();
+  let sh;
+  if(S.tool==="rect"||S.tool==="ellipse")sh=addShape({type:S.tool,x,y,w:1,h:1},{noHistory:true});
+  else if(S.tool==="line")sh=addShape({type:"line",x1:x,y1:y,x2:x,y2:y},{noHistory:true});
+  else if(S.tool==="free")sh=addShape({type:"free",points:[[x,y]],fill:"none"},{noHistory:true});
+  drag={mode:"draw",id:sh.id,sx:x,sy:y}});
+ svg.addEventListener("pointermove",e=>{if(!drag)return;e.preventDefault();const[x,y]=posOf(e);
+  const sh=findShape(drag.id);if(!sh)return;
+  if(drag.mode==="move"){moveShape(sh.id,x-drag.lx,y-drag.ly,{noHistory:true});drag.lx=x;drag.ly=y}
+  else if(drag.mode==="resize"){const b=bbox(sh);resizeShape(sh.id,Math.max(4,x-b.x),Math.max(4,y-b.y),{noHistory:true})}
+  else if(drag.mode==="draw"){
+   if(sh.type==="rect"||sh.type==="ellipse"){sh.x=Math.min(drag.sx,x);sh.y=Math.min(drag.sy,y);
+    sh.w=Math.abs(x-drag.sx);sh.h=Math.abs(y-drag.sy)}
+   else if(sh.type==="line"){sh.x2=x;sh.y2=y}
+   else if(sh.type==="free")sh.points.push([x,y]);
+   render()}});
+ svg.addEventListener("pointerup",()=>{if(drag){drag=null;autosave();renderAll()}});
+ svg.addEventListener("dblclick",()=>{if(S.tool==="pen"&&penPoints.length>1){
+  addShape({type:"path",points:penPoints.slice(),closed:true});penPoints=[];render()}});
+ document.addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==="z"){e.preventDefault();e.shiftKey?redo():undo()}
+  if((e.key==="Delete"||e.key==="Backspace")&&S.selectedId&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName))deleteShape(S.selectedId)});
+ loadAutosave();
+ if(!S.shapes.length){addShape({type:"ellipse",x:300,y:120,w:200,h:200,fill:"#fcbf49"},{noHistory:true});
+  addShape({type:"text",x:250,y:420,text:"在這裡開始畫！",fontSize:44,w:320,h:44,fill:"#0f2a3d"},{noHistory:true});
+  S.selectedId=null;undoStack=[]}
+ renderAll();
+}
+window.__app={state:S,PRESETS,TOOLS,addShape,findShape,moveShape,resizeShape,deleteShape,
+ duplicateShape,reorderShape,serializeSVG,importSVG,bbox,undo,redo,clearAll,autosave,loadAutosave,
+ historySizes:()=>({undo:undoStack.length,redo:redoStack.length})};
+if(document.body)init();else document.addEventListener("DOMContentLoaded",init);
+</script></body></html>
